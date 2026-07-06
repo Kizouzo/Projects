@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Project: V9 — Recovery Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root{
+    --rock: #1C1B19;
+    --rock-2: #252320;
+    --rock-3: #2E2B27;
+    --chalk: #EDE8DC;
+    --chalk-dim: #B7B0A0;
+    --route-red: #D6584B;
+    --amber-hold: #E3A63E;
+    --moss-sent: #82A672;
+    --rope: #8C7A63;
+    --rope-dim: #55493A;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin:0; padding:0;
+    background: var(--rock);
+    color: var(--chalk);
+    font-family: 'Work Sans', sans-serif;
+  }
+
+  ::selection{ background: var(--amber-hold); color: var(--rock); }
+
+  .app{
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 20px 80px;
+  }
+
+  header{ margin-bottom: 28px; }
+
+  .eyebrow{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--chalk-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  h1{
+    font-family: 'Oswald', sans-serif;
+    font-weight: 700;
+    font-size: clamp(30px, 6vw, 42px);
+    letter-spacing: 0.01em;
+    margin: 0 0 4px;
+    text-transform: uppercase;
+    color: var(--chalk);
+  }
+  h1 span{ color: var(--route-red); }
+
+  .sub{
+    color: var(--chalk-dim);
+    font-size: 14px;
+    max-width: 52ch;
+    line-height: 1.5;
+  }
+
+  /* ---- Weekly progress (signature element) ---- */
+  .weekly-progress{
+    margin: 28px 0 8px;
+  }
+  .wp-label{
+    display:flex; justify-content: space-between; align-items:baseline;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--chalk-dim);
+    margin-bottom: 10px;
+  }
+  .wp-label b{ color: var(--chalk); font-weight:600; }
+
+  .wp-rail{
+    display:flex;
+    gap: 6px;
+  }
+  .wp-segment{
+    flex: 1;
+    display:flex; flex-direction:column; gap:6px;
+    cursor: pointer;
+  }
+  .wp-track{
+    height: 8px;
+    border-radius: 3px;
+    background: var(--rope-dim);
+    overflow:hidden;
+    position: relative;
+  }
+  .wp-fill{
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--rope), var(--chalk));
+    transition: width 0.35s ease;
+  }
+  .wp-segment.current .wp-track{
+    box-shadow: 0 0 0 1px var(--chalk-dim);
+  }
+  .wp-week-num{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-align:center;
+    color: var(--chalk-dim);
+    letter-spacing: 0.04em;
+  }
+  .wp-segment.current .wp-week-num{ color: var(--chalk); font-weight:600; }
+  .wp-segment.done .wp-week-num{ color: var(--moss-sent); }
+
+  /* ---- Week sections ---- */
+  .week{
+    margin-top: 34px;
+    border-top: 1px solid var(--rock-3);
+    padding-top: 20px;
+    scroll-margin-top: 20px;
+  }
+
+  .week-head{
+    display:flex; align-items:baseline; gap:10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .week-num{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--chalk-dim);
+    letter-spacing: 0.06em;
+  }
+  .phase-tag{
+    font-family:'Oswald', sans-serif;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 3px;
+  }
+  .phase-amber{ background: rgba(227,166,62,0.15); color: var(--amber-hold); }
+  .phase-red{ background: rgba(214,88,75,0.15); color: var(--route-red); }
+  .phase-moss{ background: rgba(130,166,114,0.15); color: var(--moss-sent); }
+
+  .checkin{
+    font-size: 13px;
+    color: var(--chalk-dim);
+    font-style: italic;
+    margin: 8px 0 16px;
+    padding-left: 12px;
+    border-left: 2px solid var(--rope-dim);
+  }
+
+  /* ---- Session groups (flat checklist, always open) ---- */
+  .session{
+    background: var(--rock-2);
+    border: 1px solid var(--rock-3);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    padding: 14px 16px 6px;
+  }
+
+  .session-head{
+    display:flex; align-items:center; gap:12px;
+    margin-bottom: 10px;
+  }
+  .session-code{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:600; font-size: 13px;
+    color: var(--rock);
+    background: var(--chalk-dim);
+    width: 24px; height:24px;
+    border-radius: 4px;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .session-title{ font-weight: 600; font-size: 15px; flex: 1; }
+  .session-grade{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--chalk-dim);
+    white-space: nowrap;
+  }
+
+  /* Checklist buttons */
+  .item-btn{
+    display:flex; align-items:center; gap:10px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 8px;
+    margin-bottom: 4px;
+    border: none;
+    border-top: 1px solid var(--rock-3);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--chalk-dim);
+    font-family: 'Work Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .item-btn:first-of-type{ border-top: none; }
+  .item-btn:hover{ background: rgba(237,232,220,0.04); }
+  .item-btn:focus-visible{ outline: 2px solid var(--amber-hold); outline-offset: 2px; }
+
+  .item-mark{
+    flex-shrink:0;
+    width: 20px; height: 20px;
+    border-radius: 5px;
+    border: 2px solid var(--rope);
+    display:flex; align-items:center; justify-content:center;
+    transition: all 0.15s ease;
+  }
+  .item-btn.done .item-mark{
+    background: var(--chalk);
+    border-color: var(--chalk);
+  }
+  .item-mark svg{ width:11px; height:11px; display:none; }
+  .item-btn.done .item-mark svg{ display:block; }
+
+  .item-btn.done{ color: var(--chalk); }
+  .item-btn.done span.item-text{
+    text-decoration: line-through;
+    text-decoration-color: var(--rope-dim);
+  }
+
+  .note{
+    margin-top: 4px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: var(--amber-hold);
+    background: rgba(227,166,62,0.08);
+    border-left: 2px solid var(--amber-hold);
+    padding: 8px 10px;
+    line-height: 1.5;
+  }
+
+  /* ---- Non-negotiables ---- */
+  .always{
+    margin-top: 40px;
+    border: 1px solid var(--rope-dim);
+    border-radius: 8px;
+    padding: 18px 18px 16px;
+    background: repeating-linear-gradient(135deg, var(--rock-2), var(--rock-2) 10px, var(--rock-3) 10px, var(--rock-3) 20px);
+  }
+  .always h2{
+    font-family:'Oswald', sans-serif;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 12px;
+    color: var(--amber-hold);
+  }
+  .always ul{
+    margin:0; padding-left: 18px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--chalk-dim);
+  }
+  .always li b{ color: var(--chalk); }
+
+  footer{
+    margin-top: 30px;
+    display:flex; justify-content: space-between; align-items:center;
+    font-size: 12px;
+    color: var(--chalk-dim);
+    font-family:'JetBrains Mono', monospace;
+  }
+  .reset-btn{
+    background: none;
+    border: 1px solid var(--rope-dim);
+    color: var(--chalk-dim);
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .reset-btn:hover{ border-color: var(--route-red); color: var(--route-red); }
+
+  @media (max-width: 480px){
+    .session-grade{ display:none; }
+    .wp-week-num{ font-size: 9.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header>
+    <div class="eyebrow">Recovery Tracker</div>
+    <h1>Project: <span>V9</span></h1>
+    <div class="sub">Two months off, no injury, fingerboard on hand. Five weeks back to redpoint. Tap each item off as you go — the week bars fill in as you climb through them.</div>
+  </header>
+
+  <div class="weekly-progress">
+    <div class="wp-label"><span>Weekly progress</span><b id="wp-current-label">Week 1 of 5</b></div>
+    <div class="wp-rail" id="wp-rail"></div>
+  </div>
+
+  <div id="weeks"></div>
+
+  <div class="always">
+    <h2>Non-negotiables</h2>
+    <ul>
+      <li><b>Skin over ego</b> — tearing or too-thin skin ends the session, no exceptions.</li>
+      <li><b>Fingerboard load stays submax</b> through Phase 1, even if max strength feels fine — tendons reload slower than muscle.</li>
+      <li><b>Antagonist work 2x/week</b> — push-ups, rotator cuff, wrist extensors. Cheap insurance against a tweaked pulley.</li>
+      <li><b>Sleep and food</b> matter more than usual right now — tendons and CNS are re-adapting fast.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <span id="save-status">progress saves automatically</span>
+    <button class="reset-btn" id="reset-btn">reset progress</button>
+  </footer>
+
+</div>
+
+<script>
+const PLAN = [
+  {
+    week: 1,
+    phase: "Phase 1 — Reintroduction",
+    phaseClass: "phase-amber",
+    sessions: [
+      { code:'A', title:'Volume + Movement', grade:'V4–V6',
+        items:[
+          'Warm up 15–20 min, easy traversing / juggy climbing',
+          '45–60 min bouldering V4–V6, footwork over power',
+          'Repeat 3–4 easy boulders for movement quality, not attempts',
+          'Cool down: antagonist work (push-ups, band pull-aparts)'
+        ] },
+      { code:'B', title:'Fingerboard Reintroduction + Easy Climbing', grade:'Submax',
+        items:[
+          'Fingerboard: 6 x 7–10s hangs @ 50–60% effort, jug-ish edge, 3 min rest',
+          '30–40 min climbing V3–V5, high volume, low intensity'
+        ] },
+      { code:'C', title:'Light Power Touches', grade:'V6–V7',
+        items:[
+          'Full warm-up, 20 min',
+          'A handful of V6–V7 boulders you know well — feel out power',
+          'Stop if skin, fingers, or elbows feel off'
+        ] }
+    ]
+  },
+  {
+    week: 2,
+    phase: "Phase 1 — Reintroduction",
+    phaseClass: "phase-amber",
+    checkin: "End of week check-in: skin holding up? No joint tweaks? Movement close to normal? If yes, move into reload next week.",
+    sessions: [
+      { code:'A', title:'Volume + Movement', grade:'V4–V6',
+        items:[
+          'Warm up 15–20 min, easy traversing / juggy climbing',
+          '45–60 min bouldering V4–V6, footwork over power',
+          'Repeat 3–4 easy boulders for movement quality, not attempts',
+          'Cool down: antagonist work (push-ups, band pull-aparts)'
+        ] },
+      { code:'B', title:'Fingerboard Reintroduction + Easy Climbing', grade:'Submax',
+        items:[
+          'Fingerboard: 6 x 7–10s hangs, nudge toward 70% effort, 3 min rest',
+          '30–40 min climbing V3–V5, high volume, low intensity'
+        ] },
+      { code:'C', title:'Light Power Touches', grade:'V6–V7',
+        items:[
+          'Full warm-up, 20 min',
+          'A handful of V6–V7 boulders you know well — feel out power',
+          'Stop if skin, fingers, or elbows feel off'
+        ] }
+    ]
+  },
+  {
+    week: 3,
+    phase: "Phase 2 — Reload Strength & Power",
+    phaseClass: "phase-red",
+    sessions: [
+      { code:'A', title:'Fingerboard Strength + Limit Bouldering', grade:'V7–V8',
+        items:[
+          'Fingerboard: 5–6 x 10s hangs @ 85–90% max, 3 min rest',
+          'Limit bouldering: V7–V8 attempts, 4–6 problems, full rest (3–5 min)',
+          'Testing week — gauge power vs. pre-layoff, not a grind'
+        ] },
+      { code:'B', title:'Power-Endurance', grade:'V5–V6',
+        items:[
+          'Warm-up, 20 min',
+          '4x4s: 4 problems V5–V6 back-to-back, minimal rest, repeat 3–4 rounds'
+        ] },
+      { code:'C', title:'Technical / Volume Day', grade:'V6–V7',
+        items:[
+          'V6–V7 volume climbing, moderate rest',
+          'Focus on efficiency while slightly fatigued'
+        ] }
+    ]
+  },
+  {
+    week: 4,
+    phase: "Phase 2 — Reload Strength & Power",
+    phaseClass: "phase-red",
+    checkin: "Progression rule: only nudge fingerboard load and limit-boulder grade up if last week felt clean — no unusual soreness, no joint niggles.",
+    sessions: [
+      { code:'A', title:'Fingerboard Strength + Limit Bouldering', grade:'V8',
+        items:[
+          'Fingerboard: 5–6 x 10s hangs @ 85–90%, smaller/crimpier edge than last week',
+          'Limit bouldering: push toward V8, 4–6 problems, full rest'
+        ] },
+      { code:'B', title:'Power-Endurance', grade:'V5–V6',
+        items:[
+          'Warm-up, 20 min',
+          '4x4s: 4 problems V5–V6 back-to-back, minimal rest, repeat 3–4 rounds'
+        ] },
+      { code:'C', title:'Technical / Volume Day', grade:'V6–V7',
+        items:[
+          'V6–V7 volume climbing, moderate rest',
+          'Focus on efficiency while slightly fatigued'
+        ] }
+    ]
+  },
+  {
+    week: 5,
+    phase: "Phase 3 — Taper to V9",
+    phaseClass: "phase-moss",
+    sessions: [
+      { code:'A', title:'Project Session', grade:'V9',
+        items:[
+          'Full warm-up, 20–25 min, up through V6',
+          'Get on V9 project — beta refinement + power check, not send-or-bust',
+          '3–5 real attempts max, full rest (5+ min) between burns'
+        ] },
+      { code:'B', title:'Power-Endurance Maintenance', grade:'V6–V7',
+        items:[
+          'Keep the 4x4 / linked-boulder work going',
+          'Don\u2019t let this slide while projecting — 3–4 rounds'
+        ] },
+      { code:'C', title:'Project Session #2', grade:'V9',
+        items:[
+          'Same structure as Session A',
+          'Look to link bigger sections, or send'
+        ] }
+    ],
+    note: "If V9 isn't going by the end of week 5, that's normal — extend Phase 2 a week or two rather than grinding redpoint burns."
+  }
+];
+
+const STORAGE_KEY = 'v9-recovery-progress';
+let completed = {};
+
+function itemId(w, s, i){ return w + '-' + s + '-' + i; }
+
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 12.5L9 18L20 6" stroke="#1C1B19" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function weekTotals(week){
+  let total = 0, done = 0;
+  week.sessions.forEach((s, sIdx) => {
+    s.items.forEach((_, i) => {
+      total++;
+      if (completed[itemId(week.week, sIdx, i)]) done++;
+    });
+  });
+  return { total, done };
+}
+
+function currentWeekNum(){
+  for (const week of PLAN) {
+    const { total, done } = weekTotals(week);
+    if (done < total) return week.week;
+  }
+  return PLAN[PLAN.length - 1].week;
+}
+
+function render(){
+  const weeksEl = document.getElementById('weeks');
+  weeksEl.innerHTML = '';
+
+  PLAN.forEach(week => {
+    const weekDiv = document.createElement('div');
+    weekDiv.className = 'week';
+    weekDiv.id = 'week-' + week.week;
+
+    const head = document.createElement('div');
+    head.className = 'week-head';
+    head.innerHTML =
+      '<span class="week-num">WEEK ' + week.week + '</span>' +
+      '<span class="phase-tag ' + week.phaseClass + '">' + week.phase + '</span>';
+    weekDiv.appendChild(head);
+
+    if (week.checkin) {
+      const c = document.createElement('div');
+      c.className = 'checkin';
+      c.textContent = week.checkin;
+      weekDiv.appendChild(c);
+    }
+
+    week.sessions.forEach((session, sIdx) => {
+      const card = document.createElement('div');
+      card.className = 'session';
+
+      const shead = document.createElement('div');
+      shead.className = 'session-head';
+      shead.innerHTML =
+        '<div class="session-code">' + session.code + '</div>' +
+        '<div class="session-title">' + session.title + '</div>' +
+        '<div class="session-grade">' + session.grade + '</div>';
+      card.appendChild(shead);
+
+      session.items.forEach((text, iIdx) => {
+        const id = itemId(week.week, sIdx, iIdx);
+        const isDone = !!completed[id];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-btn' + (isDone ? ' done' : '');
+        btn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
+        btn.innerHTML =
+          '<span class="item-mark">' + CHECK_SVG + '</span>' +
+          '<span class="item-text">' + text + '</span>';
+        btn.addEventListener('click', () => {
+          completed[id] = !completed[id];
+          btn.classList.toggle('done', completed[id]);
+          btn.setAttribute('aria-pressed', completed[id] ? 'true' : 'false');
+          saveProgress();
+          renderProgress();
+        });
+        card.appendChild(btn);
+      });
+
+      weekDiv.appendChild(card);
+    });
+
+    if (week.note) {
+      const n = document.createElement('div');
+      n.className = 'note';
+      n.textContent = week.note;
+      weekDiv.appendChild(n);
+    }
+
+    weeksEl.appendChild(weekDiv);
+  });
+
+  renderProgress();
+}
+
+function renderProgress(){
+  const railEl = document.getElementById('wp-rail');
+  railEl.innerHTML = '';
+  const activeWeek = currentWeekNum();
+
+  PLAN.forEach(week => {
+    const { total, done } = weekTotals(week);
+    const pct = total ? (done / total * 100) : 0;
+
+    const seg = document.createElement('div');
+    seg.className = 'wp-segment' +
+      (week.week === activeWeek ? ' current' : '') +
+      (done === total ? ' done' : '');
+    seg.title = 'Week ' + week.week + ': ' + done + '/' + total + ' done';
+    seg.addEventListener('click', () => {
+      document.getElementById('week-' + week.week).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    const track = document.createElement('div');
+    track.className = 'wp-track';
+    const fill = document.createElement('div');
+    fill.className = 'wp-fill';
+    fill.style.width = pct + '%';
+    track.appendChild(fill);
+
+    const num = document.createElement('div');
+    num.className = 'wp-week-num';
+    num.textContent = 'W' + week.week;
+
+    seg.appendChild(track);
+    seg.appendChild(num);
+    railEl.appendChild(seg);
+  });
+
+  document.getElementById('wp-current-label').textContent = 'Week ' + activeWeek + ' of ' + PLAN.length;
+}
+
+async function loadProgress(){
+  try {
+    const result = await window.storage.get(STORAGE_KEY, false);
+    if (result && result.value) {
+      completed = JSON.parse(result.value);
+    }
+  } catch (e) {
+    completed = {};
+  }
+  render();
+}
+
+async function saveProgress(){
+  const status = document.getElementById('save-status');
+  try {
+    await window.storage.set(STORAGE_KEY, JSON.stringify(completed), false);
+    status.textContent = 'progress saved';
+    setTimeout(() => { status.textContent = 'progress saves automatically'; }, 1500);
+  } catch (e) {
+    status.textContent = 'save failed — check connection';
+  }
+}
+
+document.getElementById('reset-btn').addEventListener('click', async () => {
+  if (!confirm('Reset all checked items? This can\'t be undone.')) return;
+  completed = {};
+  await saveProgress();
+  render();
+});
+
+loadProgress();
+</script>
+</body>
+</html>
